@@ -6,5 +6,4 @@ noinst_LIBRARIES = libmachdep.a
 
 libmachdep_a_SOURCES = support.c
 
-noinst_HEADERS = exectasks.h m68k.h maccess.h rpt.h
-EXTRA_libmachdep_a_SOURCES = X86.S
+noinst_HEADERS = machdep.h exectasks.h m68k.h m68kops.h maccess.h rpt.h
