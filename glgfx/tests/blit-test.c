@@ -6,7 +6,6 @@
 
 #include "glgfx.h"
 #include "glgfx_bitmap.h"
-#include "glgfx_context.h"
 #include "glgfx_input.h"
 #include "glgfx_monitor.h"
 #include "glgfx_pixel.h"
@@ -19,11 +18,6 @@
 #include <errno.h>
 #include <unistd.h>
 
-struct glgfx_bitmap* bitmap;
-intptr_t width, height;
-
-bool volatile renderer_quit = false;
-
 // A non-broken sleep()
 unsigned int sleep(unsigned int seconds) {
   struct timespec ts = { seconds, 0 };
@@ -32,26 +26,13 @@ unsigned int sleep(unsigned int seconds) {
   return 0;
 }
 
+struct glgfx_monitor* monitor;
 
-void* renderer(struct glgfx_monitor* monitor) {
-  printf("Rendering on thread %ld\n", pthread_self());
-
-  while (!renderer_quit) {
-    glgfx_monitor_render(monitor);
-  }
-
-  return NULL;
-}
-
-void* blit(struct glgfx_monitor* monitor) {
-  int w = width, h = height / 3;
+int blit(struct glgfx_bitmap* bitmap, int w, int h) {
   
 //  uint16_t* buffer;
   uint32_t* buffer;
   
-  printf("Blitting on thread %ld\n", (void*) pthread_self());
-
-#if 1
   // Fill texture with data
 
   if ((buffer = glgfx_bitmap_lock(bitmap, false, true, glgfx_tag_end)) != NULL) {
@@ -69,7 +50,7 @@ void* blit(struct glgfx_monitor* monitor) {
     }
   }
 
-  // Clear the PBO buffer, but don't update bitmap
+ // Clear the PBO buffer, but don't update bitmap
   if ((buffer = glgfx_bitmap_lock(bitmap, true, false, glgfx_tag_end)) != NULL) {
     memset(buffer, 0, w*h*sizeof(*buffer));
     glgfx_bitmap_unlock(bitmap, glgfx_tag_end);
@@ -98,6 +79,8 @@ void* blit(struct glgfx_monitor* monitor) {
     }
   }
 
+//  glgfx_monitor_render(monitor);
+
   int i;
   for (i = 0; i < 100; ++i) {
     // Blit upper left 100x100 pixels in a stripe down-right
@@ -111,7 +94,11 @@ void* blit(struct glgfx_monitor* monitor) {
 		      glgfx_bitmap_blit_src_y,   0,
 		      glgfx_bitmap_blit_minterm, 0x30, // inverted source
 		      glgfx_tag_end);
+//    printf("[%d] ",i);
+//    glgfx_monitor_render(monitor);
   }
+
+  glgfx_monitor_render(monitor);
 
   // Scaled blit test, src == dst: blit center 100x100 pixels to upper
   // right corner, 200x200 pixels
@@ -175,27 +162,11 @@ void* blit(struct glgfx_monitor* monitor) {
 
     glgfx_bitmap_destroy(bm2);
   }
-#endif  
 
-  sleep(3);
-
+  glgfx_monitor_render(monitor);
   printf("going home\n");
 
-  return NULL;
-}
-
-
-void* thread(void* _m) {
-  struct glgfx_monitor* monitor = _m;
-  
-  struct glgfx_context* ctx = glgfx_context_create(monitor);
-
-  void* res = blit(monitor);
-
-  glgfx_context_destroy(ctx);
-
-  renderer_quit = true;
-  return res;
+  return 0;
 }
 
 
@@ -209,15 +180,17 @@ int main(int argc, char** argv) {
     return 20;
   }
   
-  struct glgfx_monitor* monitor = 
-    glgfx_monitor_create(getenv("DISPLAY"),
-			 glgfx_monitor_attr_fullscreen, true,
-			 glgfx_tag_end);
+  monitor = glgfx_monitor_create(getenv("DISPLAY"),
+				 glgfx_monitor_attr_fullscreen, true,
+				 glgfx_tag_end);
 
   if (monitor == NULL) {
     printf("Unable to open display\n");
   }
   else {
+    struct glgfx_bitmap* bitmap;
+    intptr_t width, height;
+
     if (glgfx_getattrs(monitor,
 		       (glgfx_getattr_proto*) glgfx_monitor_getattr,
 		       glgfx_monitor_attr_width,  (intptr_t) &width,
@@ -275,21 +248,9 @@ int main(int argc, char** argv) {
 	  rc = 20;
 	}
 	else {
-	  pthread_t pid = -1;
-
-	  printf("Main thread is %ld\n", pthread_self());
-
-	  if (pthread_create(&pid, NULL, thread, monitor) != 0) {
-	    printf("Unable to start blit thread\n");
-	    rc = 20;
-	  }
-	  else {
-	    renderer(monitor);
-	  }
-
-	  pthread_join(pid, NULL);
-
-	  printf("blit thread joined\n");
+	  blit(bitmap, width, height / 3);
+	  glgfx_monitor_render(monitor);
+	  sleep(3);
 	}
 
 	glgfx_viewport_destroy(vp1);
