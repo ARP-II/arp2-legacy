@@ -29,8 +29,6 @@ unsigned int sleep(unsigned int seconds) {
 struct glgfx_monitor* monitor;
 
 int blit(struct glgfx_bitmap* bitmap, int w, int h) {
-  
-//  uint16_t* buffer;
   uint32_t* buffer;
   
   // Fill texture with data
@@ -40,8 +38,7 @@ int blit(struct glgfx_bitmap* bitmap, int w, int h) {
 
     for (y = 0; y < h; y += 1) {
       for (x = 0; x < w; x += 1) {
-//	buffer[x+y*w] = glgfx_pixel_create_r5g6b5(y*31/h, 0, x*31/w);
-	buffer[x+y*w] = glgfx_pixel_create_a8r8g8b8(y*255/h, 0, x*255/w, 0);
+	buffer[x+y*w] = glgfx_pixel_create_a8b8g8r8(y*255/h, 0, x*255/w, 0);
       }
     }
 
@@ -50,7 +47,7 @@ int blit(struct glgfx_bitmap* bitmap, int w, int h) {
     }
   }
 
- // Clear the PBO buffer, but don't update bitmap
+  // Clear the PBO buffer, but don't update bitmap
   if ((buffer = glgfx_bitmap_lock(bitmap, true, false, glgfx_tag_end)) != NULL) {
     memset(buffer, 0, w*h*sizeof(*buffer));
     glgfx_bitmap_unlock(bitmap, glgfx_tag_end);
@@ -67,7 +64,7 @@ int blit(struct glgfx_bitmap* bitmap, int w, int h) {
     
     for (y = 0; y < 100; y += 1) {
       for (x = 0; x < 100; x += 1) {
-	buffer[x+y*w] = glgfx_pixel_create_a8r8g8b8(y*255/100, 0, x*255/100, 0);
+	buffer[x+y*w] = glgfx_pixel_create_a8b8g8r8(y*255/100, 0, x*255/100, 0);
       }
     }
 
@@ -204,7 +201,6 @@ int main(int argc, char** argv) {
 
       bitmap = glgfx_bitmap_create(glgfx_bitmap_attr_width,  width,
 				   glgfx_bitmap_attr_height, height/3, 
-				   //glgfx_bitmap_attr_format, glgfx_pixel_format_r5g6b5,
 				   glgfx_bitmap_attr_format, glgfx_pixel_format_a8b8g8r8,
 				   glgfx_tag_end);
     
